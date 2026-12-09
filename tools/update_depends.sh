@@ -34,6 +34,9 @@ Examples:
 
   $(basename "$0") --flync-branch main
       Sync all dependencies, then install FLYNC from the main branch.
+
+  $(basename "$0") --flync-git git@github.com:Technica-Engineering/FLYNC.git --flync-branch main
+      Use an SSH remote (scp-style URLs are converted to ssh://).
 EOF
 }
 
@@ -68,6 +71,11 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+# uv/pip need a URL scheme; convert scp-style git@host:path to ssh://git@host/path
+if [[ "${FLYNC_GIT_URL}" != *://* && "${FLYNC_GIT_URL}" =~ ^([A-Za-z0-9._-]+@)?([A-Za-z0-9.-]+):([^/].*)$ ]]; then
+    FLYNC_GIT_URL="ssh://${BASH_REMATCH[1]}${BASH_REMATCH[2]}/${BASH_REMATCH[3]}"
+fi
 
 # Use the project virtual environment (existing project convention).
 if [[ ! -f .venv/bin/activate ]]; then
