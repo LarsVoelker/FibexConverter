@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    FlexRay FIBEX 4.1.2 Example
+
+    A FlexRay cluster with two physical channels (A and B), one sending ECU
+    and one receiving ECU.
+
+    Network:
+      - Cluster: FR_Cluster at 10 Mbit/s
+      - Channels: FR_A (channel A), FR_B (channel B)
+
+    Frames:
+      - WheelSpeeds  (4 bytes, carries PDU_WheelSpeeds)
+          slot 5,  base cycle 0, repetition 1, sent on channel A and B
+      - ChassisInfo  (2 bytes, no PDU)
+          slot 10, base cycle 1, repetition 4, sent on channel A only
+
+    ECUs:
+      - ECU_Chassis   transmits both frames
+      - ECU_Gateway   receives both frames
+-->
+<fx:FIBEX xmlns:fx="http://www.asam.net/xml/fbx"
+          xmlns:flexray="http://www.asam.net/xml/fbx/flexray"
+          xmlns:ho="http://www.asam.net/xml"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          VERSION="4.1.2">
+
+  <fx:PROJECT ID="FlexRay_Example_Project">
+    <ho:SHORT-NAME>FlexRay_Example</ho:SHORT-NAME>
+  </fx:PROJECT>
+
+  <fx:ELEMENTS>
+
+    <!-- ============================================================ -->
+    <!-- CLUSTERS                                                       -->
+    <!-- ============================================================ -->
+    <fx:CLUSTERS>
+      <fx:CLUSTER ID="FR_Cluster" xsi:type="flexray:CLUSTER-TYPE">
+        <ho:SHORT-NAME>FR_Cluster</ho:SHORT-NAME>
+        <ho:DESC>FlexRay cluster at 10 Mbit/s with channels A and B</ho:DESC>
+        <fx:SPEED>10000000</fx:SPEED>
+        <fx:IS-HIGH-LOW-BIT-ORDER>true</fx:IS-HIGH-LOW-BIT-ORDER>
+        <fx:BIT-COUNTING-POLICY>SAWTOOTH</fx:BIT-COUNTING-POLICY>
+        <fx:PROTOCOL xsi:type="flexray:PROTOCOL-TYPE">FlexRay</fx:PROTOCOL>
+        <fx:CHANNEL-REFS>
+          <fx:CHANNEL-REF ID-REF="FR_A"/>
+          <fx:CHANNEL-REF ID-REF="FR_B"/>
+        </fx:CHANNEL-REFS>
+        <fx:MEDIUM>ELECTRICAL</fx:MEDIUM>
+        <flexray:COLD-START-ATTEMPTS>31</flexray:COLD-START-ATTEMPTS>
+        <flexray:ACTION-POINT-OFFSET>3</flexray:ACTION-POINT-OFFSET>
+        <flexray:DYNAMIC-SLOT-IDLE-PHASE>1</flexray:DYNAMIC-SLOT-IDLE-PHASE>
+        <flexray:MINISLOT>7</flexray:MINISLOT>
+        <flexray:MINISLOT-ACTION-POINT-OFFSET>3</flexray:MINISLOT-ACTION-POINT-OFFSET>
+        <flexray:N-I-T>100</flexray:N-I-T>
+        <flexray:STATIC-SLOT>34</flexray:STATIC-SLOT>
+        <flexray:SYMBOL-WINDOW>0</flexray:SYMBOL-WINDOW>
+        <flexray:T-S-S-TRANSMITTER>15</flexray:T-S-S-TRANSMITTER>
+        <flexray:LISTEN-NOISE>2</flexray:LISTEN-NOISE>
+        <flexray:MACRO-PER-CYCLE>5000</flexray:MACRO-PER-CYCLE>
+        <flexray:MACROTICK>1</flexray:MACROTICK>
+        <flexray:MAX-WITHOUT-CLOCK-CORRECTION-FATAL>10</flexray:MAX-WITHOUT-CLOCK-CORRECTION-FATAL>
+        <flexray:MAX-WITHOUT-CLOCK-CORRECTION-PASSIVE>10</flexray:MAX-WITHOUT-CLOCK-CORRECTION-PASSIVE>
+        <flexray:NUMBER-OF-MINISLOTS>263</flexray:NUMBER-OF-MINISLOTS>
+        <flexray:NUMBER-OF-STATIC-SLOTS>89</flexray:NUMBER-OF-STATIC-SLOTS>
+        <flexray:OFFSET-CORRECTION-START>4956</flexray:OFFSET-CORRECTION-START>
+        <flexray:PAYLOAD-LENGTH-STATIC>8</flexray:PAYLOAD-LENGTH-STATIC>
+        <flexray:SYNC-NODE-MAX>10</flexray:SYNC-NODE-MAX>
+        <flexray:CYCLE>5000</flexray:CYCLE>
+      </fx:CLUSTER>
+    </fx:CLUSTERS>
+
+    <!-- ============================================================ -->
+    <!-- CHANNELS                                                       -->
+    <!-- ============================================================ -->
+    <fx:CHANNELS>
+      <fx:CHANNEL ID="FR_A" xsi:type="flexray:CHANNEL-TYPE">
+        <ho:SHORT-NAME>FR_A</ho:SHORT-NAME>
+        <fx:FRAME-TRIGGERINGS>
+          <fx:FRAME-TRIGGERING ID="FT_A_WheelSpeeds">
+            <fx:TIMINGS>
+              <fx:ABSOLUTELY-SCHEDULED-TIMING>
+                <fx:SLOT-ID>5</fx:SLOT-ID>
+                <fx:BASE-CYCLE>0</fx:BASE-CYCLE>
+                <fx:CYCLE-REPETITION>1</fx:CYCLE-REPETITION>
+              </fx:ABSOLUTELY-SCHEDULED-TIMING>
+            </fx:TIMINGS>
+            <fx:FRAME-REF ID-REF="FR_WheelSpeeds"/>
+          </fx:FRAME-TRIGGERING>
+          <fx:FRAME-TRIGGERING ID="FT_A_ChassisInfo">
+            <fx:TIMINGS>
+              <fx:ABSOLUTELY-SCHEDULED-TIMING>
+                <fx:SLOT-ID>10</fx:SLOT-ID>
+                <fx:BASE-CYCLE>1</fx:BASE-CYCLE>
+                <fx:CYCLE-REPETITION>4</fx:CYCLE-REPETITION>
+              </fx:ABSOLUTELY-SCHEDULED-TIMING>
+            </fx:TIMINGS>
+            <fx:FRAME-REF ID-REF="FR_ChassisInfo"/>
+          </fx:FRAME-TRIGGERING>
+          <!-- Second placement of ChassisInfo: sent by ECU_Chassis, but not received by ECU_Gateway -->
+          <fx:FRAME-TRIGGERING ID="FT_A_ChassisInfo_Repeat">
+            <fx:TIMINGS>
+              <fx:ABSOLUTELY-SCHEDULED-TIMING>
+                <fx:SLOT-ID>20</fx:SLOT-ID>
+                <fx:BASE-CYCLE>3</fx:BASE-CYCLE>
+                <fx:CYCLE-REPETITION>4</fx:CYCLE-REPETITION>
+              </fx:ABSOLUTELY-SCHEDULED-TIMING>
+            </fx:TIMINGS>
+            <fx:FRAME-REF ID-REF="FR_ChassisInfo"/>
+          </fx:FRAME-TRIGGERING>
+        </fx:FRAME-TRIGGERINGS>
+        <flexray:FLEXRAY-CHANNEL-NAME>A</flexray:FLEXRAY-CHANNEL-NAME>
+      </fx:CHANNEL>
+      <fx:CHANNEL ID="FR_B" xsi:type="flexray:CHANNEL-TYPE">
+        <ho:SHORT-NAME>FR_B</ho:SHORT-NAME>
+        <fx:FRAME-TRIGGERINGS>
+          <fx:FRAME-TRIGGERING ID="FT_B_WheelSpeeds">
+            <fx:TIMINGS>
+              <fx:ABSOLUTELY-SCHEDULED-TIMING>
+                <fx:SLOT-ID>5</fx:SLOT-ID>
+                <fx:BASE-CYCLE>0</fx:BASE-CYCLE>
+                <fx:CYCLE-REPETITION>1</fx:CYCLE-REPETITION>
+              </fx:ABSOLUTELY-SCHEDULED-TIMING>
+            </fx:TIMINGS>
+            <fx:FRAME-REF ID-REF="FR_WheelSpeeds"/>
+          </fx:FRAME-TRIGGERING>
+        </fx:FRAME-TRIGGERINGS>
+        <flexray:FLEXRAY-CHANNEL-NAME>B</flexray:FLEXRAY-CHANNEL-NAME>
+      </fx:CHANNEL>
+    </fx:CHANNELS>
+
+    <!-- ============================================================ -->
+    <!-- ECUS                                                           -->
+    <!-- ============================================================ -->
+    <fx:ECUS>
+
+      <!-- ECU_Chassis: transmits both frames -->
+      <fx:ECU ID="ECU_Chassis">
+        <ho:SHORT-NAME>ECU_Chassis</ho:SHORT-NAME>
+        <fx:CONTROLLERS>
+          <fx:CONTROLLER ID="ECU_Chassis_Ctrl" xsi:type="flexray:CONTROLLER-TYPE">
+            <ho:SHORT-NAME>ECU_Chassis_Ctrl</ho:SHORT-NAME>
+            <flexray:KEY-SLOT-USAGE>
+              <flexray:STARTUP-SYNC>5</flexray:STARTUP-SYNC>
+            </flexray:KEY-SLOT-USAGE>
+            <flexray:MAX-DYNAMIC-PAYLOAD-LENGTH>16</flexray:MAX-DYNAMIC-PAYLOAD-LENGTH>
+            <flexray:CLUSTER-DRIFT-DAMPING>2</flexray:CLUSTER-DRIFT-DAMPING>
+            <flexray:DECODING-CORRECTION>72</flexray:DECODING-CORRECTION>
+            <flexray:MAX-DRIFT>80</flexray:MAX-DRIFT>
+            <flexray:LATEST-TX>243</flexray:LATEST-TX>
+            <flexray:MICRO-PER-CYCLE>200000</flexray:MICRO-PER-CYCLE>
+            <flexray:OFFSET-CORRECTION-OUT>119</flexray:OFFSET-CORRECTION-OUT>
+            <flexray:RATE-CORRECTION-OUT>20</flexray:RATE-CORRECTION-OUT>
+            <flexray:DELAY-COMPENSATION-A>1</flexray:DELAY-COMPENSATION-A>
+            <flexray:DELAY-COMPENSATION-B>1</flexray:DELAY-COMPENSATION-B>
+            <flexray:WAKE-UP-PATTERN>2</flexray:WAKE-UP-PATTERN>
+            <flexray:ALLOW-HALT-DUE-TO-CLOCK>false</flexray:ALLOW-HALT-DUE-TO-CLOCK>
+            <flexray:ACCEPTED-STARTUP-RANGE>0</flexray:ACCEPTED-STARTUP-RANGE>
+            <flexray:MACRO-INITIAL-OFFSET-A>8</flexray:MACRO-INITIAL-OFFSET-A>
+            <flexray:MACRO-INITIAL-OFFSET-B>8</flexray:MACRO-INITIAL-OFFSET-B>
+            <flexray:MICRO-PER-MACRO-NOM>40</flexray:MICRO-PER-MACRO-NOM>
+          </fx:CONTROLLER>
+        </fx:CONTROLLERS>
+        <fx:CONNECTORS>
+          <fx:CONNECTOR ID="ECU_Chassis_Conn_A" xsi:type="flexray:CONNECTOR-TYPE">
+            <fx:CHANNEL-REF ID-REF="FR_A"/>
+            <fx:CONTROLLER-REF ID-REF="ECU_Chassis_Ctrl"/>
+            <fx:OUTPUTS>
+              <fx:OUTPUT-PORT ID="ECU_Chassis_Out_A_WheelSpeeds">
+                <fx:FRAME-TRIGGERING-REF ID-REF="FT_A_WheelSpeeds"/>
+                <fx:COMPLETE-FRAME/>
+              </fx:OUTPUT-PORT>
+              <fx:OUTPUT-PORT ID="ECU_Chassis_Out_A_ChassisInfo">
+                <fx:FRAME-TRIGGERING-REF ID-REF="FT_A_ChassisInfo"/>
+                <fx:COMPLETE-FRAME/>
+              </fx:OUTPUT-PORT>
+              <fx:OUTPUT-PORT ID="ECU_Chassis_Out_A_ChassisInfo_Repeat">
+                <fx:FRAME-TRIGGERING-REF ID-REF="FT_A_ChassisInfo_Repeat"/>
+                <fx:COMPLETE-FRAME/>
+              </fx:OUTPUT-PORT>
+            </fx:OUTPUTS>
+            <flexray:WAKE-UP-CHANNEL>true</flexray:WAKE-UP-CHANNEL>
+          </fx:CONNECTOR>
+          <fx:CONNECTOR ID="ECU_Chassis_Conn_B" xsi:type="flexray:CONNECTOR-TYPE">
+            <fx:CHANNEL-REF ID-REF="FR_B"/>
+            <fx:CONTROLLER-REF ID-REF="ECU_Chassis_Ctrl"/>
+            <fx:OUTPUTS>
+              <fx:OUTPUT-PORT ID="ECU_Chassis_Out_B_WheelSpeeds">
+                <fx:FRAME-TRIGGERING-REF ID-REF="FT_B_WheelSpeeds"/>
+                <fx:COMPLETE-FRAME/>
+              </fx:OUTPUT-PORT>
+            </fx:OUTPUTS>
+            <flexray:WAKE-UP-CHANNEL>false</flexray:WAKE-UP-CHANNEL>
+          </fx:CONNECTOR>
+        </fx:CONNECTORS>
+      </fx:ECU>
+
+      <!-- ECU_Gateway: receives both frames (ChassisInfo only in slot 10, not in slot 20) -->
+      <fx:ECU ID="ECU_Gateway">
+        <ho:SHORT-NAME>ECU_Gateway</ho:SHORT-NAME>
+        <fx:CONTROLLERS>
+          <fx:CONTROLLER ID="ECU_Gateway_Ctrl" xsi:type="flexray:CONTROLLER-TYPE">
+            <ho:SHORT-NAME>ECU_Gateway_Ctrl</ho:SHORT-NAME>
+            <flexray:KEY-SLOT-USAGE>
+              <flexray:NONE/>
+            </flexray:KEY-SLOT-USAGE>
+            <flexray:MAX-DYNAMIC-PAYLOAD-LENGTH>16</flexray:MAX-DYNAMIC-PAYLOAD-LENGTH>
+            <flexray:CLUSTER-DRIFT-DAMPING>2</flexray:CLUSTER-DRIFT-DAMPING>
+            <flexray:DECODING-CORRECTION>72</flexray:DECODING-CORRECTION>
+            <flexray:MAX-DRIFT>80</flexray:MAX-DRIFT>
+            <flexray:LATEST-TX>243</flexray:LATEST-TX>
+            <flexray:MICRO-PER-CYCLE>200000</flexray:MICRO-PER-CYCLE>
+            <flexray:OFFSET-CORRECTION-OUT>119</flexray:OFFSET-CORRECTION-OUT>
+            <flexray:RATE-CORRECTION-OUT>20</flexray:RATE-CORRECTION-OUT>
+            <flexray:DELAY-COMPENSATION-A>1</flexray:DELAY-COMPENSATION-A>
+            <flexray:DELAY-COMPENSATION-B>1</flexray:DELAY-COMPENSATION-B>
+            <flexray:WAKE-UP-PATTERN>2</flexray:WAKE-UP-PATTERN>
+            <flexray:ALLOW-HALT-DUE-TO-CLOCK>false</flexray:ALLOW-HALT-DUE-TO-CLOCK>
+            <flexray:ACCEPTED-STARTUP-RANGE>0</flexray:ACCEPTED-STARTUP-RANGE>
+            <flexray:MACRO-INITIAL-OFFSET-A>8</flexray:MACRO-INITIAL-OFFSET-A>
+            <flexray:MACRO-INITIAL-OFFSET-B>8</flexray:MACRO-INITIAL-OFFSET-B>
+            <flexray:MICRO-PER-MACRO-NOM>40</flexray:MICRO-PER-MACRO-NOM>
+          </fx:CONTROLLER>
+        </fx:CONTROLLERS>
+        <fx:CONNECTORS>
+          <fx:CONNECTOR ID="ECU_Gateway_Conn_A" xsi:type="flexray:CONNECTOR-TYPE">
+            <fx:CHANNEL-REF ID-REF="FR_A"/>
+            <fx:CONTROLLER-REF ID-REF="ECU_Gateway_Ctrl"/>
+            <fx:INPUTS>
+              <fx:INPUT-PORT ID="ECU_Gateway_In_A_WheelSpeeds">
+                <fx:FRAME-TRIGGERING-REF ID-REF="FT_A_WheelSpeeds"/>
+                <fx:COMPLETE-FRAME/>
+              </fx:INPUT-PORT>
+              <fx:INPUT-PORT ID="ECU_Gateway_In_A_ChassisInfo">
+                <fx:FRAME-TRIGGERING-REF ID-REF="FT_A_ChassisInfo"/>
+                <fx:COMPLETE-FRAME/>
+              </fx:INPUT-PORT>
+            </fx:INPUTS>
+            <flexray:WAKE-UP-CHANNEL>false</flexray:WAKE-UP-CHANNEL>
+          </fx:CONNECTOR>
+          <fx:CONNECTOR ID="ECU_Gateway_Conn_B" xsi:type="flexray:CONNECTOR-TYPE">
+            <fx:CHANNEL-REF ID-REF="FR_B"/>
+            <fx:CONTROLLER-REF ID-REF="ECU_Gateway_Ctrl"/>
+            <fx:INPUTS>
+              <fx:INPUT-PORT ID="ECU_Gateway_In_B_WheelSpeeds">
+                <fx:FRAME-TRIGGERING-REF ID-REF="FT_B_WheelSpeeds"/>
+                <fx:COMPLETE-FRAME/>
+              </fx:INPUT-PORT>
+            </fx:INPUTS>
+            <flexray:WAKE-UP-CHANNEL>false</flexray:WAKE-UP-CHANNEL>
+          </fx:CONNECTOR>
+        </fx:CONNECTORS>
+      </fx:ECU>
+
+    </fx:ECUS>
+
+    <!-- ============================================================ -->
+    <!-- PDUS                                                           -->
+    <!-- ============================================================ -->
+    <fx:PDUS>
+      <fx:PDU ID="PDU_WheelSpeeds">
+        <ho:SHORT-NAME>PDU_WheelSpeeds</ho:SHORT-NAME>
+        <fx:BYTE-LENGTH>4</fx:BYTE-LENGTH>
+        <fx:PDU-TYPE>APPLICATION</fx:PDU-TYPE>
+        <fx:SIGNAL-INSTANCES>
+          <fx:SIGNAL-INSTANCE ID="SI_WheelSpeedFront">
+            <fx:BIT-POSITION>0</fx:BIT-POSITION>
+            <fx:IS-HIGH-LOW-BYTE-ORDER>true</fx:IS-HIGH-LOW-BYTE-ORDER>
+            <fx:SIGNAL-REF ID-REF="SIG_WheelSpeedFront"/>
+          </fx:SIGNAL-INSTANCE>
+          <fx:SIGNAL-INSTANCE ID="SI_WheelSpeedRear">
+            <fx:BIT-POSITION>16</fx:BIT-POSITION>
+            <fx:IS-HIGH-LOW-BYTE-ORDER>true</fx:IS-HIGH-LOW-BYTE-ORDER>
+            <fx:SIGNAL-REF ID-REF="SIG_WheelSpeedRear"/>
+          </fx:SIGNAL-INSTANCE>
+        </fx:SIGNAL-INSTANCES>
+      </fx:PDU>
+    </fx:PDUS>
+
+    <!-- ============================================================ -->
+    <!-- FRAMES                                                         -->
+    <!-- ============================================================ -->
+    <fx:FRAMES>
+      <fx:FRAME ID="FR_WheelSpeeds">
+        <ho:SHORT-NAME>WheelSpeeds</ho:SHORT-NAME>
+        <fx:BYTE-LENGTH>4</fx:BYTE-LENGTH>
+        <fx:FRAME-TYPE>APPLICATION</fx:FRAME-TYPE>
+        <fx:PDU-INSTANCES>
+          <fx:PDU-INSTANCE ID="PDU_INST_WheelSpeeds">
+            <fx:PDU-REF ID-REF="PDU_WheelSpeeds"/>
+            <fx:BIT-POSITION>0</fx:BIT-POSITION>
+            <fx:IS-HIGH-LOW-BYTE-ORDER>true</fx:IS-HIGH-LOW-BYTE-ORDER>
+          </fx:PDU-INSTANCE>
+        </fx:PDU-INSTANCES>
+      </fx:FRAME>
+      <fx:FRAME ID="FR_ChassisInfo">
+        <ho:SHORT-NAME>ChassisInfo</ho:SHORT-NAME>
+        <fx:BYTE-LENGTH>2</fx:BYTE-LENGTH>
+        <fx:FRAME-TYPE>APPLICATION</fx:FRAME-TYPE>
+      </fx:FRAME>
+    </fx:FRAMES>
+
+    <!-- ============================================================ -->
+    <!-- SIGNALS                                                        -->
+    <!-- ============================================================ -->
+    <fx:SIGNALS>
+      <fx:SIGNAL ID="SIG_WheelSpeedFront">
+        <ho:SHORT-NAME>WheelSpeedFront</ho:SHORT-NAME>
+        <fx:CODING-REF ID-REF="COD_UINT16"/>
+      </fx:SIGNAL>
+      <fx:SIGNAL ID="SIG_WheelSpeedRear">
+        <ho:SHORT-NAME>WheelSpeedRear</ho:SHORT-NAME>
+        <fx:CODING-REF ID-REF="COD_UINT16"/>
+      </fx:SIGNAL>
+    </fx:SIGNALS>
+
+  </fx:ELEMENTS>
+
+  <!-- ============================================================== -->
+  <!-- PROCESSING-INFORMATION: signal codings                          -->
+  <!-- ============================================================== -->
+  <fx:PROCESSING-INFORMATION>
+    <fx:CODINGS>
+      <fx:CODING ID="COD_UINT16">
+        <ho:SHORT-NAME>UINT16</ho:SHORT-NAME>
+        <ho:CODED-TYPE ho:BASE-DATA-TYPE="A_UINT16" CATEGORY="STANDARD-LENGTH-TYPE">
+          <ho:BIT-LENGTH>16</ho:BIT-LENGTH>
+        </ho:CODED-TYPE>
+      </fx:CODING>
+    </fx:CODINGS>
+  </fx:PROCESSING-INFORMATION>
+
+</fx:FIBEX>

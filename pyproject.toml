@@ -15,7 +15,8 @@ dependencies = [
     "lxml>=6.1.1",
     "macaddress>=2.0.2",
     "xlsxwriter>=3.2.9",
-    "flync==0.15.1",
+    # FLYNC 0.16.0 release candidate 3; switch to "flync==0.16.0" once released
+    "flync @ git+https://github.com/Technica-Engineering/FLYNC.git@release-0.16.0-rc3",
     "ruamel.yaml>=0.19.1",
 ]
 

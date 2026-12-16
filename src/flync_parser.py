@@ -22,6 +22,7 @@ import json
 import os
 from typing import Any, cast
 
+from flync.model.flync_4_bus import FlexRayPlacementKey
 from flync.model.flync_4_ecu.sockets import IPv4AddressEndpoint
 from flync.model.flync_4_signal.pdu import MultiplexedPDU
 from flync.model.flync_4_signal.pdu_deployment import PDUReceiver, PDUSender
@@ -76,6 +77,10 @@ class FlyncParser:
         # without a hasattr/getattr dance.
         self._ft_by_can_id: dict[tuple[str, int, str], BaseFrameTriggering] = {}
         self._can_frame_triggerings_by_ecu: dict[str, list[BaseFrameTriggering]] = {}
+        # (cluster, FLYNC placement key (slot, base cycle, repetition, channel), physical channel "A"/"B") -> frame triggering;
+        # (cluster, "A"/"B") -> FIBEX channel name
+        self._ft_by_flexray: dict[tuple[str, FlexRayPlacementKey, str], list[BaseFrameTriggering]] = {}
+        self._flexray_channel_name: dict[tuple[str, str], str] = {}
         self._services_by_id: dict[tuple[int, int], SOMEIPBaseService] = {}
         self._ecu_by_name: dict[str, BaseECU] = {}
         self._base_pdu_by_name: dict[str, BaseAbstractPDU] = {}
@@ -97,6 +102,8 @@ class FlyncParser:
         self._ecu_by_name = {}  # ecu_name -> base_ecu
         self._ft_by_can_id = {}  # (bus_name, can_id, id_format) → ft object (for CAN interface lookup)
         self._can_frame_triggerings_by_ecu = {}
+        self._ft_by_flexray = {}
+        self._flexray_channel_name = {}
         self._base_pdu_by_name = {}  # pdu_name -> BasePDU (for socket PDU deployments)
         self._pdu_header_id_by_name = {}  # pdu_name -> header_id (for EthernetPDUInstance)
         self._eth_pdu_header_id_counter = 0
@@ -277,6 +284,62 @@ class FlyncParser:
                 self._ft_by_can_id[(bus.name, flync_frame.can_id, flync_frame.id_format)] = ft
             # The channel entry in TextFactory is populated via create_interface calls
             # in _parse_ecus — no separate create_channel call needed.
+
+        # FlexRay clusters: one frame triggering per (timing, physical channel).
+        # The FIBEX channel names are kept in the cluster description (written by configuration_to_flync).
+        for cluster in channels.flexray_clusters or []:
+            desc_channels: dict[str, str] = {}
+            if cluster.description:
+                try:
+                    desc = json.loads(cluster.description)
+                    if isinstance(desc, dict) and isinstance(desc.get("fibex_channels"), dict):
+                        desc_channels = {str(k): str(v) for k, v in desc["fibex_channels"].items()}
+                except (TypeError, ValueError):
+                    desc_channels = {}
+            for phys_ch in cluster.channels:
+                default_name = cluster.name if len(cluster.channels) == 1 else f"{cluster.name}_{phys_ch.value}"
+                self._flexray_channel_name[(cluster.name, phys_ch.value)] = desc_channels.get(phys_ch.value, default_name)
+
+            for flync_frame in cluster.frames:
+                # Deduplicate by frame name (as for CAN): the same logical frame may occur in several
+                # clusters or buses; it gets one base frame and one triggering per timing/channel.
+                fr_base_frame = base_frame_by_name.get(flync_frame.name)
+                if fr_base_frame is None:
+                    fr_pdu_insts: dict[str, BasePDUInstance] = {}
+                    for pi in flync_frame.packed_pdus:
+                        frame_pdu = base_pdu_by_name.get(pi.pdu_ref)
+                        if frame_pdu is None:
+                            continue
+                        pi_id = pi.pdu_ref + "_pi"
+                        pi_obj = conf_factory.create_pdu_instance(pi_id, pi.pdu_ref, pi.bit_position or 0, False, None)
+                        pi_obj.add_pdu(frame_pdu)
+                        fr_pdu_insts[pi_id] = pi_obj
+                    fr_base_frame = conf_factory.create_frame(
+                        flync_frame.name,
+                        flync_frame.name,
+                        flync_frame.length,
+                        self._map_frame_usage(flync_frame),
+                        fr_pdu_insts,
+                    )
+                    base_frame_by_name[flync_frame.name] = fr_base_frame
+                for timing in flync_frame.timings:
+                    # cycle_repetition 64 is the FIBEX CYCLE-COUNTER form (see configuration_to_flync)
+                    if timing.cycle_repetition == 64:
+                        counter: int | None = timing.base_cycle
+                        base_cycle: int | None = None
+                        repetition: int | None = None
+                    else:
+                        counter, base_cycle, repetition = None, timing.base_cycle, timing.cycle_repetition
+                    for phys_ch in sorted(timing.physical_channels()):
+                        fr_ft = conf_factory.create_frame_triggering_flexray(
+                            f"{cluster.name}-{flync_frame.name}-{timing.slot_id}-{timing.base_cycle}-{timing.cycle_repetition}-{phys_ch.value}_ft",
+                            fr_base_frame,
+                            timing.slot_id,
+                            counter,
+                            base_cycle,
+                            repetition,
+                        )
+                        self._ft_by_flexray.setdefault((cluster.name, timing.key, phys_ch.value), []).append(fr_ft)
 
         # Parse Ethernet container PDUs (no frame triggerings — frames/PDUs are registered directly).
         for container_pdu in channels.ethernet_pdu_containers or []:
@@ -793,6 +856,30 @@ class FlyncParser:
                         None,
                     )
                     interfaces.append(iface)
+                # Reconstruct FlexRay interfaces: one FIBEX-style interface per port (= physical channel) of the controller.
+                for fr_iface in controller.flexray_interfaces or []:
+                    fr_cluster = fr_iface.bus_ref
+                    if fr_cluster is None:
+                        print(f"WARNING: FlexRay interface {fr_iface.name} of {ecu.name} is not wired to a cluster; skipping")
+                        continue
+                    for fr_port in sorted(fr_iface.ports, key=lambda p: p.channel.value):
+                        phys_ch = fr_port.channel.value
+                        fr_out: dict[str, BaseFrameTriggering] = {}
+                        fr_in: dict[str, BaseFrameTriggering] = {}
+                        # A FlexRayFrameRef names one placement of the cluster schedule; only its triggering on this port's channel counts.
+                        for ref, target in [(r, fr_out) for r in fr_iface.sender_frames] + [(r, fr_in) for r in fr_iface.receiver_frames]:
+                            for fr_ft in self._ft_by_flexray.get((fr_cluster, ref.key, phys_ch), []):
+                                target[fr_ft.calc_key()] = fr_ft
+                        iface = conf_factory.create_interface(
+                            self._flexray_channel_name.get((fr_cluster, phys_ch), f"{fr_cluster}_{phys_ch}"),
+                            None,
+                            [],
+                            [],
+                            fr_in,
+                            fr_out,
+                            cast(Any, phys_ch),
+                        )
+                        interfaces.append(iface)
                 ctrl = conf_factory.create_controller(controller.name, interfaces)
                 controllers.append(ctrl)
             base_ecu = conf_factory.create_ecu(ecu.name, controllers)
